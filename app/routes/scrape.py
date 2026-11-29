@@ -6,7 +6,7 @@ from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 
 from app.config import SOURCES
-from app.curator import enrich_accepted_article, is_selecting
+from app.curator import enrich_accepted_article, is_selecting, scrape_and_store_article
 from app.db import (
     ARTICLE_LAYOUTS,
     DEFAULT_SETTINGS,
@@ -439,15 +439,16 @@ async def scrape_article_content(
         None, description="'previous' to scrape an archived publication article"
     ),
 ):
-    """Scrape an article's page into its workspace without accepting it.
+    """Scrape (or re-scrape) an article's page into its workspace.
 
     The publication page's Scrape button: downloads the cover and saves the
     scraped heading + body exactly like the accept flow, but leaves the
     article's status alone — nothing enters the publishing pipeline, the
-    card just gains its content and word count. ``day=previous`` targets the
-    archived row and writes into the publication workspace instead of the
-    curation one. Returns ``{"ok": false}`` when the page could not be
-    scraped (the workspace is then left untouched).
+    card just gains its content and word count. Unlike the accept flow this
+    always re-fetches, so stale content can be refreshed. ``day=previous``
+    targets the archived row and writes into the publication workspace
+    instead of the curation one. Returns ``{"ok": false}`` when the page
+    could not be scraped (the workspace is then left untouched).
     """
     archived = day == "previous"
     if archived:
@@ -456,7 +457,7 @@ async def scrape_article_content(
         article = await get_article_by_id(article_id)
     if article is None:
         raise HTTPException(404, "Article not found")
-    return {"ok": await enrich_accepted_article(article, archived=archived)}
+    return {"ok": await scrape_and_store_article(article, archived=archived)}
 
 
 def _archived_cover(cover: str | None) -> str | None:

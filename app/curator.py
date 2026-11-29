@@ -99,37 +99,19 @@ def is_enriched(article: NewsItem) -> bool:
     return has_content and has_cover
 
 
-async def enrich_accepted_article(
+async def scrape_and_store_article(
     article: NewsItem, *, archived: bool = False
 ) -> bool:
-    """Scrape an article's page for cover + content.
+    """Scrape an article's page and persist cover + content.
 
-    Shared by the UI's accept endpoint, the AI Publish curator, and the
-    publication page's Scrape button so all paths produce identical
-    workspaces: the cover is downloaded to ``public/<db>/covers/`` (falling
-    back to the listing thumbnail) and the scraped heading + body are saved
-    to ``public/<db>/articles/<id>.txt`` for the article view and the
-    WordPress publisher.
-
-    With ``archived=True`` the target is the publication workspace instead —
-    cover to ``public/<db>/publication/covers/``, body to
-    ``public/<db>/publication/articles/<id>.txt``, and the archived row's
-    ``cover_file`` records the ``/publication/covers/...`` path. The
-    caller owns the article's status: nothing here accepts, rejects, or
-    clears an article.
-
-    An article that is already enriched — content saved and cover downloaded
-    in either workspace (see :func:`is_enriched`) — is left alone and counts
-    as success, so repeated calls (re-accept, auto-scrape, the publication
-    page's Scrape button) never re-fetch a page that is already local.
+    Unconditional: re-scrapes even when the workspace is already populated,
+    so this is what the publication page's Scrape button calls. Callers that
+    must not re-fetch (accept flow, AI curator) should go through
+    :func:`enrich_accepted_article` instead.
 
     Returns False when the article page could not be used: the fetch raised,
-    the page didn't parse, or the parsed body came back empty. A caller that
-    just accepted the article is expected to clear its status (an article
-    without its full content must not flow on to publishing). Failures in
-    the *cover* download or file writes still count as success — those have
-    their own fallbacks and are not essential to the article being
-    publishable.
+    the page didn't parse, or the parsed body came back empty. Failures in
+    the *cover* download or file writes still count as success.
     """
     from app.browser import fetch_rendered_html
     from app.db import update_article_cover_file, update_publication_cover_file
@@ -146,8 +128,7 @@ async def enrich_accepted_article(
     article_id = article.id
     if not article_id or not article.url or article.source not in SCRAPERS:
         return False
-    if is_enriched(article):
-        return True
+
     # Same layout in both workspaces; only the directories (and the cover
     # column to update) differ.
     content_dir = PUBLICATION_ARTICLES_DIR if archived else ARTICLES_DIR
@@ -192,6 +173,28 @@ async def enrich_accepted_article(
         f"{scraped.heading}\n\n{scraped.content}", encoding="utf-8"
     )
     return True
+
+async def enrich_accepted_article(
+    article: NewsItem, *, archived: bool = False
+) -> bool:
+    """Ensure an article's page is scraped into its workspace exactly once.
+
+    Shared by the UI's accept endpoint and the AI Publish curator so both
+    paths produce identical workspaces. An article that is already enriched
+    — content saved and cover downloaded in either workspace (see
+    :func:`is_enriched`) — is left alone and counts as success, so repeated
+    calls never re-fetch a page that is already local.
+
+    Does not re-scrape; for the publication page's Scrape button (which must
+    be free to overwrite stale content) call
+    :func:`scrape_and_store_article` directly.
+
+    Returns False when the article page could not be used; a caller that
+    just accepted the article is expected to clear its status in that case.
+    """
+    if is_enriched(article):
+        return True
+    return await scrape_and_store_article(article, archived=archived)
 
 
 async def run_due_selection() -> int:
