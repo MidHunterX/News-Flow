@@ -39,6 +39,10 @@ class MangalamScraper(BaseScraper):
             for br in block.find_all("br"):
                 br.replace_with("\n")
             text = block.get_text(separator="\n")
+            # BUGFIX: Skip the weird text coming up in scraped content only.
+            # Most likely due to a react based placeholder
+            if "മാപ്പുകൾ കാണുക" in text:
+                continue
             cleaned = "\n".join(
                 line.strip() for line in text.splitlines() if line.strip()
             )
