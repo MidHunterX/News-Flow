@@ -462,12 +462,15 @@
       <div id="pub-layout-root"
            class="overflow-y-auto divide-y divide-gray-100 flex-1 min-h-0 dark:divide-gray-700">
         {% for row in pages %}
-        <section class="p-3" data-sidebar-page="{{ row.page }}" data-pub-page-drop>
+        <section class="px-3 py-2" data-sidebar-page="{{ row.page }}" data-pub-page-drop>
           <div class="flex items-center justify-between gap-2 mb-1.5">
-            <span class="text-xs font-bold uppercase tracking-wide text-gray-600 dark:text-gray-300">Page {{ row.page }}</span>
+            <span class="text-xs uppercase tracking-wide text-gray-400 dark:text-gray-500">
+              <span class="text-xl font-mono font-bold text-gray-600 dark:text-gray-300 mr-1">{{ "%02d"|format(row.page) }}</span>
+              Page
+            </span>
             <span data-page-stats class="text-xs font-bold tabular-nums" style="color: {{ row.color }}"
                   title="Filled against the page's word quota">
-              {{ row.words }}/{{ layout_settings.page_words }} wc &middot; {{ row.percent }}%
+              Δ{{ row.delta }} &middot; {{ row.words }}/{{ layout_settings.page_words }} wc &middot; {{ row.percent }}%
             </span>
           </div>
 
@@ -765,7 +768,7 @@
         const percent = (words / quota) * 100;
         const color = meterColor(percent);
         const stats = section.querySelector("[data-page-stats]");
-        stats.textContent = `${words}/${quota} wc · ${Math.round(percent)}%`;
+        stats.textContent = `Δ${words-quota} · ${words}/${quota} wc · ${Math.round(percent)}%`;
         stats.style.color = color;
         const fill = section.querySelector("[data-page-fill]");
         fill.style.width = `${Math.min((words / upper) * 100, 100).toFixed(1)}%`;

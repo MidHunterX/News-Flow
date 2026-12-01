@@ -217,6 +217,7 @@ def _build_pages(cards: list[dict], layout: dict[str, int]) -> list[dict]:
                 "cards": page_cards,
                 "words": words,
                 "percent": round(percent),
+                "delta": words - page_words,
                 "fill": min(words / upper * 100, 100),
                 "tick": page_words / upper * 100,
                 "color": _fill_color(
